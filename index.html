@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Budget Tracker App</title>
+
+    <!-- PWA home screen icon and app settings -->
+    <link rel="apple-touch-icon" href="icon.png">
+    <link rel="icon" type="image/png" href="icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Budget Tracker">
+    <meta name="theme-color" content="#FFC0CB">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #FFC0CB 0%, #FFC0CB 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(255,105,180,0.3);
+            width: 100%;
+            max-width: 500px;
+            padding: 40px;
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+
+        h1 { color: #c4788a; text-align: center; margin-bottom: 8px; }
+
+        .subtitle {
+            text-align: center;
+            color: #FFC0CB;
+            font-size: 13px;
+            margin-bottom: 28px;
+        }
+
+        .tabs {
+            display: flex;
+            margin-bottom: 24px;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 2px solid #FFC0CB;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            cursor: pointer;
+            font-weight: 600;
+            color: #c4788a;
+            background: white;
+            border: none;
+            font-size: 15px;
+            transition: all 0.2s;
+        }
+
+        .tab.active {
+            background: linear-gradient(135deg, #FFC0CB, #c4788a);
+            color: white;
+        }
+
+        .form-group { margin-bottom: 18px; }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 6px;
+            color: #333;
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        .form-group input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #fff0f3;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        .form-group input:focus {
+            outline: none;
+            border-color: #FFC0CB;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #FFC0CB 0%, #c4788a 100%);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(233,30,140,0.4); }
+        .btn:active { transform: translateY(0); }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+
+        .dashboard { display: none; }
+        .dashboard.active { display: block; }
+
+        .dashboard-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+        }
+
+        .dashboard-header h2 { color: #c4788a; font-size: 18px; }
+
+        .logout-btn {
+            padding: 8px 14px;
+            background: #FFC0CB;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 13px;
+        }
+
+        .logout-btn:hover { background: #c4788a; }
+
+        .balance-card {
+            background: linear-gradient(135deg, #FFC0CB 0%, #c4788a 100%);
+            color: white;
+            padding: 28px;
+            border-radius: 15px;
+            margin-bottom: 24px;
+            text-align: center;
+        }
+
+        .balance-card h3 { font-size: 16px; opacity: 0.9; margin-bottom: 8px; }
+        .balance-amount { font-size: 44px; font-weight: bold; }
+
+        .transaction-form {
+            background: #fff0f3;
+            padding: 22px;
+            border-radius: 15px;
+            margin-bottom: 24px;
+        }
+
+        .transaction-form h3 { color: #333; margin-bottom: 16px; }
+
+        .btn-group { display: flex; gap: 10px; }
+
+        .btn-add, .btn-deduct {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-add { background: #66bb6a; color: white; }
+        .btn-add:hover { background: #43a047; }
+        .btn-deduct { background: #FFC0CB; color: white; }
+        .btn-deduct:hover { background: #c4788a; }
+
+        .transaction-log h3 { color: #333; margin-bottom: 12px; }
+        .transaction-list { max-height: 300px; overflow-y: auto; }
+
+        .transaction-item {
+            background: #fff0f3;
+            padding: 14px;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-20px); }
+            to   { opacity: 1; transform: translateX(0); }
+        }
+
+        .transaction-desc { font-weight: 600; color: #333; margin-bottom: 4px; }
+        .transaction-date { font-size: 12px; color: #888; }
+        .transaction-amount { font-size: 20px; font-weight: bold; }
+        .transaction-amount.positive { color: #43a047; }
+        .transaction-amount.negative { color: #c4788a; }
+
+        .no-transactions { text-align: center; color: #FFC0CB; padding: 30px; }
+
+        .msg {
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 14px;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        .msg.error   { background: #ffe0e0; color: #c62828; }
+        .msg.success { background: #fff0f3; color: #c4788a; }
+
+        .hidden { display: none; }
+
+        @media (max-width: 600px) {
+            .container { padding: 20px; }
+            .balance-amount { font-size: 34px; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+
+    <!-- Auth Screen -->
+    <div id="authScreen">
+        <h1>💰 Budget Tracker</h1>
+        <p class="subtitle">Powered by Supabase</p>
+
+        <div class="tabs">
+            <button class="tab active" id="tabLogin" onclick="switchTab('login')">Login</button>
+            <button class="tab" id="tabRegister" onclick="switchTab('register')">Register</button>
+        </div>
+
+        <div id="authMessage"></div>
+
+        <!-- Login Form -->
+        <div id="loginForm">
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" id="loginUsername" placeholder="Enter username">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="loginPassword" placeholder="Enter password">
+            </div>
+            <button class="btn" id="loginBtn" onclick="handleLogin()">Login</button>
+        </div>
+
+        <!-- Register Form -->
+        <div id="registerForm" class="hidden">
+            <div class="form-group">
+                <label>Username</label>
+                <input type="text" id="regUsername" placeholder="Choose a username">
+            </div>
+            <div class="form-group">
+                <label>Password</label>
+                <input type="password" id="regPassword" placeholder="Min 6 characters">
+            </div>
+            <div class="form-group">
+                <label>Initial Budget (₱)</label>
+                <input type="number" id="regBudget" placeholder="e.g. 5000" value="5000" step="0.01">
+            </div>
+            <button class="btn" id="registerBtn" onclick="handleRegister()">Create Account</button>
+        </div>
+    </div>
+
+    <!-- Dashboard -->
+    <div class="dashboard" id="dashboard">
+        <div class="dashboard-header">
+            <h2>Hi, <span id="usernameDisplay"></span> 👋</h2>
+            <button class="logout-btn" onclick="handleLogout()">Logout</button>
+        </div>
+
+        <div class="balance-card">
+            <h3>Current Balance</h3>
+            <div class="balance-amount" id="balanceAmount">₱0.00</div>
+        </div>
+
+        <div class="transaction-form">
+            <h3>New Transaction</h3>
+            <div id="txMessage"></div>
+            <div class="form-group">
+                <input type="number" id="txAmount" placeholder="Amount" step="0.01">
+            </div>
+            <div class="form-group">
+                <input type="text" id="txDesc" placeholder="Description">
+            </div>
+            <div class="btn-group">
+                <button class="btn-add" onclick="handleTransaction('add')">+ Add</button>
+                <button class="btn-deduct" onclick="handleTransaction('deduct')">- Deduct</button>
+            </div>
+        </div>
+
+        <div class="transaction-log">
+            <h3>Transaction History</h3>
+            <div class="transaction-list" id="transactionList">
+                <div class="no-transactions">Loading...</div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // Supabase credentials
+    const SUPABASE_URL = 'https://ojeaelnmazybrfaiinqy.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_6ni9reNYUX4WadcwwCUOrA_FFLMFWcA';
+    const { createClient } = supabase;
+    const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // Current logged-in user stored in memory + localStorage
+    let currentUser = JSON.parse(localStorage.getItem('budgetUser')) || null;
+
+    // Switch login/register tabs
+    function switchTab(tab) {
+        document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
+        document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
+        document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
+        document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
+        document.getElementById('authMessage').innerHTML = '';
+    }
+
+    // Show message helper
+    function showMsg(id, message, type) {
+        const el = document.getElementById(id);
+        el.innerHTML = `<div class="msg ${type}">${message}</div>`;
+        setTimeout(() => el.innerHTML = '', 4000);
+    }
+
+    // Simple hash function for password (basic obfuscation for client-side)
+    // NOTE: For production, use a backend with bcrypt
+    async function hashPassword(password) {
+        const msgBuffer = new TextEncoder().encode(password);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    // Register new user
+    async function handleRegister() {
+        const username = document.getElementById('regUsername').value.trim();
+        const password = document.getElementById('regPassword').value;
+        const budget   = parseFloat(document.getElementById('regBudget').value) || 5000;
+
+        if (!username || !password) return showMsg('authMessage', 'Please fill in all fields', 'error');
+        if (password.length < 6) return showMsg('authMessage', 'Password must be at least 6 characters', 'error');
+
+        const btn = document.getElementById('registerBtn');
+        btn.disabled = true;
+        btn.textContent = 'Creating...';
+
+        // Check if username already exists
+        const { data: existing } = await db
+            .from('users')
+            .select('id')
+            .eq('username', username)
+            .single();
+
+        if (existing) {
+            showMsg('authMessage', 'Username already taken', 'error');
+            btn.disabled = false;
+            btn.textContent = 'Create Account';
+            return;
+        }
+
+        const hashedPassword = await hashPassword(password);
+
+        const { data, error } = await db.from('users').insert({
+            username,
+            password: hashedPassword,
+            initial_budget: budget,
+            current_balance: budget
+        }).select().single();
+
+        if (error) {
+            showMsg('authMessage', error.message, 'error');
+        } else {
+            showMsg('authMessage', 'Account created! Please login.', 'success');
+            switchTab('login');
+        }
+
+        btn.disabled = false;
+        btn.textContent = 'Create Account';
+    }
+
+    // Login user
+    async function handleLogin() {
+        const username = document.getElementById('loginUsername').value.trim();
+        const password = document.getElementById('loginPassword').value;
+
+        if (!username || !password) return showMsg('authMessage', 'Please enter username and password', 'error');
+
+        const btn = document.getElementById('loginBtn');
+        btn.disabled = true;
+        btn.textContent = 'Logging in...';
+
+        const hashedPassword = await hashPassword(password);
+
+        const { data: user, error } = await db
+            .from('users')
+            .select('*')
+            .eq('username', username)
+            .eq('password', hashedPassword)
+            .single();
+
+        if (error || !user) {
+            showMsg('authMessage', 'Invalid username or password', 'error');
+            btn.disabled = false;
+            btn.textContent = 'Login';
+            return;
+        }
+
+        // Save session to localStorage
+        currentUser = { id: user.id, username: user.username, balance: parseFloat(user.current_balance) };
+        localStorage.setItem('budgetUser', JSON.stringify(currentUser));
+
+        showDashboard();
+
+        btn.disabled = false;
+        btn.textContent = 'Login';
+    }
+
+    // Logout
+    function handleLogout() {
+        currentUser = null;
+        localStorage.removeItem('budgetUser');
+        document.getElementById('dashboard').classList.remove('active');
+        document.getElementById('authScreen').classList.remove('hidden');
+    }
+
+    // Show dashboard
+    function showDashboard() {
+        document.getElementById('authScreen').classList.add('hidden');
+        document.getElementById('dashboard').classList.add('active');
+        document.getElementById('usernameDisplay').textContent = currentUser.username;
+        document.getElementById('balanceAmount').textContent = `₱${currentUser.balance.toFixed(2)}`;
+        loadTransactions();
+    }
+
+    // Handle add/deduct transaction
+    async function handleTransaction(type) {
+        const amount      = parseFloat(document.getElementById('txAmount').value);
+        const description = document.getElementById('txDesc').value.trim();
+
+        if (!amount || amount <= 0) return showMsg('txMessage', 'Enter a valid amount', 'error');
+        if (!description) return showMsg('txMessage', 'Enter a description', 'error');
+
+        const finalAmount = type === 'add' ? amount : -amount;
+        const newBalance  = currentUser.balance + finalAmount;
+
+        // Insert transaction
+        const { error: txError } = await db.from('transactions').insert({
+            user_id: currentUser.id,
+            amount: finalAmount,
+            description,
+            type
+        });
+
+        if (txError) return showMsg('txMessage', txError.message, 'error');
+
+        // Update balance in users table
+        await db.from('users')
+            .update({ current_balance: newBalance })
+            .eq('id', currentUser.id);
+
+        // Update local state
+        currentUser.balance = newBalance;
+        localStorage.setItem('budgetUser', JSON.stringify(currentUser));
+
+        document.getElementById('balanceAmount').textContent = `₱${newBalance.toFixed(2)}`;
+        document.getElementById('txAmount').value = '';
+        document.getElementById('txDesc').value = '';
+        showMsg('txMessage', 'Transaction saved!', 'success');
+
+        await loadTransactions();
+    }
+
+    // Load transaction history
+    async function loadTransactions() {
+        const { data: transactions } = await db
+            .from('transactions')
+            .select('*')
+            .eq('user_id', currentUser.id)
+            .order('created_at', { ascending: false });
+
+        const list = document.getElementById('transactionList');
+
+        if (!transactions || transactions.length === 0) {
+            list.innerHTML = '<div class="no-transactions">No transactions yet</div>';
+            return;
+        }
+
+        list.innerHTML = transactions.map(tx => {
+            const amount = parseFloat(tx.amount);
+            const date   = new Date(tx.created_at).toLocaleString();
+            return `
+                <div class="transaction-item">
+                    <div>
+                        <div class="transaction-desc">${tx.description}</div>
+                        <div class="transaction-date">${date}</div>
+                    </div>
+                    <div class="transaction-amount ${amount >= 0 ? 'positive' : 'negative'}">
+                        ${amount >= 0 ? '+' : ''}₱${Math.abs(amount).toFixed(2)}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    // Auto-login if session exists in localStorage
+    if (currentUser) showDashboard();
+</script>
+</body>
+</html>
